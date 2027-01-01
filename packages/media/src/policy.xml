@@ -1,6 +1,9 @@
 <policymap>
   <!-- Images come from any sender: decode only these formats and run no external programs. -->
   <policy domain="delegate" rights="none" pattern="*"/>
+  <!-- Since 7.1.2-38 ImageMagick refuses an SVG unless this name is allowed, even with no such delegate. The Dockerfile
+       removes the delegate, and its program would still be refused, so librsvg renders the SVG. -->
+  <policy domain="delegate" rights="execute" pattern="svg:decode"/>
   <policy domain="coder" rights="none" pattern="*"/>
   <policy domain="coder" rights="read" pattern="{AVIF,BMP,GIF,HEIC,HEIF,PNG,SVG,TIFF,WEBP}"/>
   <policy domain="coder" rights="read | write" pattern="JPEG"/>
