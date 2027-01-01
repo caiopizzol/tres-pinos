@@ -128,7 +128,7 @@ test("past the last document, it is done and stays at the same NSU", async () =>
   }
 });
 
-test("never guesses: a document it can't trust fails the whole batch", async () => {
+test("never guesses: a batch that starts with a document it can't trust fails", async () => {
   const at = XML.indexOf("Desenvolvimento de software");
   const broken = Buffer.concat([XML.subarray(0, at), Buffer.from([0xff]), XML.subarray(at + 1)]);
   const cases = [
@@ -146,10 +146,13 @@ test("never guesses: a document it can't trust fails the whole batch", async () 
     [found(nfse(5, Buffer.alloc(1_000_001, " "))), /unreadable file/],
     // A byte that is never UTF-8, inside the description: read, it would become a different character.
     [found(nfse(5, broken)), /unreadable file/],
-    [found(nfse(5, Buffer.from("<x/>"))), /national layout/],
+    [
+      found(nfse(5, Buffer.from("<x/>"))),
+      /unreadable NFS-e at NSU 5: This is not an NFS-e in the national layout/,
+    ],
     [found(), /no documents/],
     [[200, { StatusProcessamento: "NENHUM_DOCUMENTO_LOCALIZADO" }], /no documents/],
-    [[200, "not json"], /HTTP 200/],
+    [[200, "not json"], /HTTP 200, not JSON/],
     [[400, { StatusProcessamento: "REJEICAO", Erros: [{ Descricao: "CNPJ 1234" }] }], /HTTP 400/],
   ];
   for (const [answer, message] of cases) {
@@ -158,6 +161,17 @@ test("never guesses: a document it can't trust fails the whole batch", async () 
   }
   for (const nsu of [-1, 1.5, "4", Number.MAX_SAFE_INTEGER + 1])
     await assert.rejects(adn().listDocuments(nsu), /not an NSU/, String(nsu));
+});
+
+test("a batch ends before a document it can't read, and the next one names it, whatever the order", async () => {
+  reply = found(nfse(9), nfse(7, Buffer.from("<x/>")), cancellation(5));
+  const { documents, lastNsu, done } = await adn().listDocuments(4);
+  assert.deepEqual([documents.map((d) => d.nsu), lastNsu, done], [[5], 5, false]);
+
+  reply = found(nfse(9), nfse(7, Buffer.from("<x/>")));
+  await assert.rejects(adn().listDocuments(lastNsu), { nsu: 7 });
+  reply = found(nfse(9));
+  assert.equal((await adn().listDocuments(7)).lastNsu, 9);
 });
 
 test("the ADN refuses a client with no certificate", async () => {
@@ -213,7 +227,8 @@ test("an error carries the ADN's status, never its message text", async () => {
   assert.equal(error.message, "ADN request failed (HTTP 500)");
 });
 
-test("the tool asks for the batch after the NSU it is given, and answers a failure with only the status", async () => {
+test("the tool asks for the batch after the NSU it is given, and answers a failure with only the status or the NSU", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await buildServer(adn()).connect(serverSide);
   const agent = new Client({ name: "test", version: "0" });
@@ -233,6 +248,15 @@ test("the tool asks for the batch after the NSU it is given, and answers a failu
     content: [{ type: "text", text: "NFS-e: HTTP 500" }],
   });
   reply = found(nfse(5, Buffer.from("<x/>")));
-  assert.deepEqual((await call(0)).content, [{ type: "text", text: "NFS-e: unavailable" }]);
+  assert.deepEqual((await call(0)).content, [
+    { type: "text", text: "NFS-e: the document at NSU 5 can't be read" },
+  ]);
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments[0]),
+    [
+      "NFS-e: ADN request failed (HTTP 500)",
+      "NFS-e: The ADN returned an unreadable NFS-e at NSU 5: This is not an NFS-e in the national layout",
+    ],
+  );
   await agent.close();
 });

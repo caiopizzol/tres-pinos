@@ -4,6 +4,10 @@ import { createPrivateKey, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 import https from "node:https";
 
+// A failure in the connector's own words, so the server can log its message for the owner. Never put what an API
+// answered in it, beyond codes checked against a pattern.
+export class ConnectorError extends Error {}
+
 // A file of the certificate. The container runs as uid 1000, which can't read a key owned by anyone else with
 // mode 600.
 function read(path) {
@@ -58,7 +62,7 @@ export function certificateFetch({ cert, key, passphrase, ca }, timeout = 10_000
         );
         res.on("error", reject);
       });
-      req.on("timeout", () => req.destroy(new Error("The API did not answer in time")));
+      req.on("timeout", () => req.destroy(new ConnectorError("The API did not answer in time")));
       req.on("error", reject);
       req.end(body);
     });
@@ -80,10 +84,10 @@ export function allowOnly(fetch, { tokenUrl, scopes = [], requests }) {
       url === tokenUrl
         ? method === "POST" && asked.length === 1 && scopes.includes(asked[0])
         : requests.some((p) => p.test(`${method} ${url}`));
-    if (!allowed) return Promise.reject(new Error(`Refused ${method} request`));
+    if (!allowed) return Promise.reject(new ConnectorError(`Refused ${method} request`));
     return fetch(url, init).then((res) => {
       if (res.status >= 300 && res.status < 400)
-        throw new Error(`Refused a ${res.status} redirect`);
+        throw new ConnectorError(`Refused a ${res.status} redirect`);
       return res;
     });
   };
@@ -95,7 +99,7 @@ export function allowOnly(fetch, { tokenUrl, scopes = [], requests }) {
 export function toCents(value) {
   const text = typeof value === "number" && Number.isFinite(value) ? String(value) : value;
   const match = typeof text === "string" ? /^(-?)(\d{1,12})(?:\.(\d{1,2})0*)?$/.exec(text) : null;
-  if (!match) throw new Error("The bank returned an invalid amount");
+  if (!match) throw new ConnectorError("The bank returned an invalid amount");
   const [, sign, units, fraction = ""] = match;
   const cents = Number(units) * 100 + Number(fraction.padEnd(2, "0"));
   return sign && cents !== 0 ? -cents : cents;

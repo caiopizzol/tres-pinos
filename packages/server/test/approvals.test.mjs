@@ -39,6 +39,7 @@ class ApiError extends Error {}
 function ask(approvals, result = { number: "7" }) {
   const runs = [];
   const asked = approvals.request({
+    label: "Bank",
     title: "Emitir esta NFS-e?",
     summary: [["Tomador", "<b>ACME</b>"]],
     button: "Aprovar e emitir",
@@ -118,7 +119,8 @@ test("approving with the key runs the work once and shows its result, which the 
   assert.equal(runs.length, 1);
 });
 
-test("a failure shows only what describe says, and nothing runs again", async () => {
+test("a failure shows only what describe says, logs no more than its class, and nothing runs again", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const { approvals } = await start();
   const known = ask(approvals, new ApiError("account 1234567"));
   const page = await (await approve(known.link)).text();
@@ -135,6 +137,10 @@ test("a failure shows only what describe says, and nothing runs again", async ()
   const unknown = ask(approvals, new Error("account 1234567"));
   await approve(unknown.link);
   assert.equal(approvals.status(unknown.approval).error, "unavailable");
+  assert.deepEqual(
+    log.mock.calls.map((call) => call.arguments),
+    [["Bank: ApiError"], ["Bank: Error"]],
+  );
 });
 
 test("a refusal runs nothing, and an expiry or an unknown id leaves nothing to read", async () => {
@@ -211,6 +217,7 @@ test("what the owner approved outlives its expiry and a hundred newer requests, 
   let finish;
   const running = new Promise((resolve) => (started = resolve));
   const { approval, link } = approvals.request({
+    label: "Bank",
     title: "Pagar este boleto?",
     summary: [],
     button: "Aprovar e pagar",

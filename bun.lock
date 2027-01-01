@@ -85,6 +85,7 @@
       "name": "@tres-pinos/server",
       "dependencies": {
         "@modelcontextprotocol/sdk": "1.31.0",
+        "@tres-pinos/api": "workspace:*",
       },
     },
     "packages/testing": {

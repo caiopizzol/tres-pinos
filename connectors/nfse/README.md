@@ -75,8 +75,11 @@ cancelamento, por exemplo, vem com `type` `EVENTO` e `eventType` `CANCELAMENTO`.
 
 O conector só deixa sair essa consulta e, com `NFSE_ISSUE`, as chamadas de emissão e de consulta no ambiente de teste.
 Qualquer outra, como emitir uma nota de verdade ou cancelar uma, é recusada antes de chegar ao sistema nacional,
-mesmo que o certificado permita. Uma nota que não dá para ler direito faz a consulta falhar, em vez de virar um
-palpite.
+mesmo que o certificado permita.
+
+Uma nota que não dá para ler direito nunca vira um palpite: a lista para antes dela, e a consulta seguinte falha
+dizendo o NSU. O motivo fica no log do container (`docker logs`). Para continuar sem essa nota, peça os documentos
+depois desse NSU.
 
 ## Skills
 

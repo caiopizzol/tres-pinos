@@ -10,6 +10,7 @@ O que um conector usa para chegar a uma API oficial com certificado. Os conector
 | `isGuarded`        | Diz se um fetch passou por `allowOnly`; as ferramentas se recusam a rodar sem ele                                                                           |
 | `readCertificate`  | Lê o certificado e a chave das variáveis do conector. Recusa uma senha errada ou uma chave de outro certificado, e diz quando o container não tem permissão |
 | `toCents`          | Converte o valor do banco, como `"-12.3"` ou `1234.5`, em centavos exatos. Recusa frações de centavo                                                        |
+| `ConnectorError`   | Uma falha nas palavras do conector, que o servidor pode mostrar no log. Da API, leva só valores conferidos, como um código de erro, nunca o texto           |
 
 ## Desenvolvimento
 

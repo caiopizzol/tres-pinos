@@ -126,6 +126,7 @@ export function buildServer(sicoob, icons, approvals = null) {
         if (found.earlier) return { earlierPayment: found.earlier };
         const boleto = await sicoob.getBoleto(barcode, date ?? today());
         const request = {
+          label: "Sicoob",
           title: "Pagar este boleto?",
           summary: summarize(boleto),
           button: "Aprovar e pagar",

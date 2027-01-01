@@ -16,8 +16,9 @@ de uma consulta ao vivo vale mais que o perfil: se divergirem, pergunte ao dono.
 1. Leia a invoice que o dono indicar: cliente, endereço, número, data, período do serviço e valor. Se ela não for de
    desenvolvimento de software ou não for em dólar, diga que o modelo ainda não cobre o caso e pare.
 2. Busque as notas com `list_invoices`, começando em `afterNsu` 0 e repetindo com `lastNsu` até `done` ser `true`.
-   Fique com as da empresa (`provider.id` é o CNPJ dela; se não souber o CNPJ, pergunte). Se a `description` de uma
-   delas cita o número da invoice, diga qual é e pare.
+   Se uma chamada falhar porque um documento não pode ser lido, diga ao dono o NSU dele e pare: a nota dessa invoice
+   pode já existir. Fique com as da empresa (`provider.id` é o CNPJ dela; se não souber o CNPJ, pergunte). Se a
+   `description` de uma delas cita o número da invoice, diga qual é e pare.
 3. Da nota mais recente que a própria empresa emitiu (`issuer.id` igual a `provider.id`), tire o município do `dpsId`,
    o CNPJ de `provider.id`, a inscrição municipal de `provider.municipalRegistration` e o percentual de tributos
    federais de `federalTaxPercent`. Se não houver nota, ou faltar um desses dados, pergunte ao dono. Pergunte também a
