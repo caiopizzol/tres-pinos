@@ -1,0 +1,36 @@
+name: unreleased
+
+# A fix reaches users only when a version's release is published (see images.yml). Fails on Mondays when main has a fix
+# or feature for the connectors, merged at least a week ago, that the latest release doesn't have.
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unreleased:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      # The paths are what a version ships: the code the connectors' Dockerfiles copy, and the release's files.
+      # A tag alone doesn't count: its images may still be building, or have failed.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh release view --json tagName --jq .tagName)
+          commits=$(git log --until='7 days ago' --format='%h %cs %s' "$version..HEAD" -- \
+            compose.yaml .env.example 'connectors/*/src/*' 'connectors/*/Dockerfile' 'connectors/*/package.json' \
+            packages/{api,nfse,server}/{src,package.json} packages/boleto/{src/boleto.ts,package.json} \
+            skills/{emitir-nfse,estimar-impostos}/{SKILL.md,references})
+          waiting=$(grep -E '^\S+ \S+ (fix|feat)(\(|!|:)' <<<"$commits" || true)
+          [ -z "$waiting" ] && exit 0
+          echo "::error::Not released since $version. To release, follow .github/workflows/images.yml."
+          echo "$waiting"
+          exit 1
