@@ -4,6 +4,8 @@
 // key's SHA-256, so an agent that can read the settings still can't approve. Approvals live in memory and expire, so
 // a restart drops them and the owner approves again.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { ConnectorError } from "@tres-pinos/api";
+import { logFailure } from "./log.mjs";
 import { escape, page, read, send, style } from "./page.mjs";
 
 // How long a request waits for the owner, and how long what came of it stays readable after they decide.
@@ -16,7 +18,7 @@ const MAX_WRONG = 5;
 const MAX_OPEN = 100;
 
 // Why a tool can't go on: its message is for the agent.
-export class ApprovalError extends Error {}
+export class ApprovalError extends ConnectorError {}
 
 // `name` is the hash's setting, such as NFSE_APPROVAL_HASH. `url` is where the owner opens the server, set by the
 // owner, never taken from a request: an agent could otherwise point the link at a page of its own and read the key.
@@ -45,8 +47,9 @@ export function createApprovals({ name, hash, url, now = () => Date.now() }) {
   // Asks the owner to approve `run`, the work, described by `title` and `summary` ([label, value] pairs), with
   // `button` saying what approving does, such as "Aprovar e pagar". Approving calls `run` once. `report` turns its
   // result into [label, value] pairs for the page, and `describe` says what the owner and the agent may see of a
-  // failure, as for toolAnswer. Returns the approval's id and the link to it.
-  function request({ title, summary, button, run, report, describe }) {
+  // failure, as for toolAnswer; `label` names the connector in the owner's log. Returns the approval's id and the
+  // link to it.
+  function request({ label, title, summary, button, run, report, describe }) {
     for (const [id, entry] of approvals) if (entry.expiresAt <= now()) approvals.delete(id);
     const open = [...approvals.keys()].filter((id) =>
       ["pending", "refused"].includes(approvals.get(id).status),
@@ -54,6 +57,7 @@ export function createApprovals({ name, hash, url, now = () => Date.now() }) {
     for (const id of open.slice(0, Math.max(0, open.length + 1 - MAX_OPEN))) approvals.delete(id);
     const id = randomBytes(24).toString("base64url");
     approvals.set(id, {
+      label,
       title,
       summary,
       button,
@@ -159,6 +163,7 @@ ${wrong ? '<p style="color:#B42318">Chave errada.</p>' : ""}
       entry.result = await entry.run();
       entry.status = "done";
     } catch (error) {
+      logFailure(entry.label, error);
       entry.error = entry.describe(error) ?? "unavailable";
       entry.status = "failed";
     }

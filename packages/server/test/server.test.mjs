@@ -10,6 +10,7 @@ import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ConnectorError } from "@tres-pinos/api";
 import { icons, serve, toolAnswer } from "../src/server.mjs";
 
 const KEY = "k".repeat(32);
@@ -203,6 +204,32 @@ test("refuses a key short enough to guess", () => {
   assert.throws(
     () => serve({ name: "TEST_KEY", key: "short", tools, port: 0 }),
     /TEST_KEY needs at least 32/,
+  );
+});
+
+test("a failure is logged for the owner: the connector's own words, or only the class and code", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const refused = Object.assign(new TypeError("account 1234567"), { code: "ECONNREFUSED" });
+  const quoted = Object.assign(new Error("account 1234567"), { code: "account 1234567" });
+  for (const error of [new ConnectorError("No answer in time"), refused, quoted, "account 1234567"])
+    await toolAnswer(
+      "Bank",
+      () => Promise.reject(error),
+      () => undefined,
+    );
+  await toolAnswer(
+    "Bank",
+    () => 1,
+    () => undefined,
+  );
+  assert.deepEqual(
+    log.mock.calls.map((call) => call.arguments),
+    [
+      ["Bank: No answer in time"],
+      ["Bank: TypeError ECONNREFUSED"],
+      ["Bank: Error"],
+      ["Bank: String"],
+    ],
   );
 });
 

@@ -155,8 +155,11 @@ export function readNfse(xml) {
   if (root?.namespaceURI !== NS || root.localName !== "NFSe")
     throw new NfseError("This is not an NFS-e in the national layout");
   const version = root.getAttribute("versao");
-  if (!VERSIONS.includes(version))
-    throw new NfseError(`Layout version ${version || "(none)"} is not supported`);
+  // Messages go to the owner's log, so a version is quoted only when it looks like one.
+  if (!VERSIONS.includes(version)) {
+    const shown = /^\d{1,2}\.\d{2}$/.test(version ?? "") ? version : "(none or invalid)";
+    throw new NfseError(`Layout version ${shown} is not supported`);
+  }
 
   const inf = child(root, "infNFSe");
   const accessKey = /^NFS(.*)$/.exec(inf.getAttribute("Id"))?.[1];

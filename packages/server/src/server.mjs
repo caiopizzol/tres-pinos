@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { logFailure } from "./log.mjs";
 import { createOAuth } from "./oauth.mjs";
 
 export { ApprovalError, createApprovals } from "./approvals.mjs";
@@ -100,12 +101,13 @@ export function serve({
 
 // The answer to a tool call: `work`'s result as JSON. When it fails, the answer is `label` and only what
 // `describe` says about the error, such as an HTTP status; any other failure is "unavailable", so the API's message
-// text never reaches the agent.
+// text never reaches the agent. The owner's log says more (see log.mjs).
 export async function toolAnswer(label, work, describe) {
   try {
     const data = await work();
     return { content: [{ type: "text", text: JSON.stringify(data) }] };
   } catch (error) {
+    logFailure(label, error);
     return {
       isError: true,
       content: [{ type: "text", text: `${label}: ${describe(error) ?? "unavailable"}` }],
