@@ -351,7 +351,8 @@ test("approving on the page sends only the DPS the owner read, once", async () =
   await agent.close();
 });
 
-test("a failure answers with only its status and codes", async () => {
+test("a failure answers with only its status and codes, and so does the log", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const gate = approvals();
   const agent = await connect(
     buildServer(
@@ -377,5 +378,12 @@ test("a failure answers with only its status and codes", async () => {
     arguments: { dps: DPS.replace("<tpAmb>2</tpAmb>", "<tpAmb>1</tpAmb>") },
   });
   assert.match(refused.content[0].text, /produção restrita/);
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments),
+    [
+      ["NFS-e: Sefin request failed (HTTP 400, E0014)"],
+      ["NFS-e: The DPS must be for produção restrita (tpAmb 2)"],
+    ],
+  );
   await agent.close();
 });
