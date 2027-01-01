@@ -23,7 +23,7 @@ jobs:
           version=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
           commits=$(git log --until='7 days ago' --format='%h %cs %s' "$version..HEAD" -- \
             compose.yaml .env.example 'connectors/*/src/*' 'connectors/*/Dockerfile' 'connectors/*/package.json' \
-            packages/{api,boleto,nfse,server}/{src,package.json} \
+            packages/{api,nfse,server}/{src,package.json} packages/boleto/{src/boleto.ts,package.json} \
             skills/{emitir-nfse,estimar-impostos}/{SKILL.md,references})
           waiting=$(grep -E '^\S+ \S+ (fix|feat)(\(|!|:)' <<<"$commits" || true)
           [ -z "$waiting" ] && exit 0
