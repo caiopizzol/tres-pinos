@@ -152,7 +152,7 @@ test("never guesses: a batch that starts with a document it can't trust fails", 
     ],
     [found(), /no documents/],
     [[200, { StatusProcessamento: "NENHUM_DOCUMENTO_LOCALIZADO" }], /no documents/],
-    [[200, "not json"], /HTTP 200/],
+    [[200, "not json"], /HTTP 200, not JSON/],
     [[400, { StatusProcessamento: "REJEICAO", Erros: [{ Descricao: "CNPJ 1234" }] }], /HTTP 400/],
   ];
   for (const [answer, message] of cases) {

@@ -19,10 +19,10 @@ export function certificateCnpj(cert) {
   return cnpj;
 }
 
-// A request the ADN answered with an error status. It carries only the status.
+// A request the ADN answered with an error status, or with something that isn't JSON. It carries only the status.
 export class AdnError extends ConnectorError {
-  constructor(status) {
-    super(`ADN request failed (HTTP ${status})`);
+  constructor(status, problem) {
+    super(`ADN request failed (HTTP ${status}${problem ? `, ${problem}` : ""})`);
     this.status = status;
   }
 }
@@ -92,7 +92,7 @@ export function adnClient(fetch, cnpj) {
       try {
         body = JSON.parse(res.text);
       } catch {
-        throw new AdnError(res.status);
+        throw new AdnError(res.status, "not JSON");
       }
       if (res.status === 404 && body?.StatusProcessamento === "NENHUM_DOCUMENTO_LOCALIZADO")
         return { documents: [], lastNsu: afterNsu, done: true };

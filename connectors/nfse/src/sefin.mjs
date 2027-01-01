@@ -12,11 +12,11 @@ import { unzip } from "./adn.mjs";
 export const SEFIN_URL = "https://sefin.producaorestrita.nfse.gov.br/SefinNacional";
 const NS = "http://www.sped.fazenda.gov.br/nfse";
 
-// A request the national system answered with an error status. It carries the status and the official error
-// codes, never their text, which can quote the DPS.
+// A request the national system answered with an error status, or with something that isn't JSON. It carries the
+// status and the official error codes, never their text, which can quote the DPS.
 export class SefinError extends ConnectorError {
-  constructor(status, codes = []) {
-    super(`Sefin request failed (HTTP ${status}${codes.length ? `, ${codes.join(", ")}` : ""})`);
+  constructor(status, codes = [], problem = codes.join(", ")) {
+    super(`Sefin request failed (HTTP ${status}${problem ? `, ${problem}` : ""})`);
     this.status = status;
     this.codes = codes;
   }
@@ -26,7 +26,7 @@ const json = (res) => {
   try {
     return JSON.parse(res.text);
   } catch {
-    throw new SefinError(res.status);
+    throw new SefinError(res.status, [], "not JSON");
   }
 };
 const codes = (body) =>

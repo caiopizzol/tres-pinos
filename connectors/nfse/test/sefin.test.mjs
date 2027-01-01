@@ -160,6 +160,12 @@ test("a rejection carries the status and the official codes, never their text", 
   assert.ok(error instanceof SefinError);
   assert.deepEqual([error.status, error.codes], [400, ["E0014"]]);
   assert.doesNotMatch(error.message, /CNPJ/);
+
+  reply = [201, "CNPJ 00000000000191"];
+  await assert.rejects(sefin().issue(DPS), {
+    message: "Sefin request failed (HTTP 201, not JSON)",
+    codes: [],
+  });
 });
 
 test("reading the returned invoice logs nothing, even on an XML warning", async (t) => {

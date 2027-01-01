@@ -12,8 +12,9 @@ faltar o `nfse` ou uma conta da empresa, diga ao dono qual falta e pare.
 
 1. Em cada conta da empresa, busque o extrato do mês com `get_statement`. As entradas são as transações `CREDITO`.
 2. Busque as notas com `list_invoices`, começando em `afterNsu` 0 e repetindo com `lastNsu` até `done` ser `true`.
-   Fique só com as notas em que `provider.id` é o CNPJ da empresa; se não souber o CNPJ, pergunte ao dono. Uma nota
-   com um evento de cancelamento (mesma `accessKey`) não conta.
+   Se uma chamada falhar porque um documento não pode ser lido, diga ao dono o NSU dele e pare: a nota de uma entrada
+   pode ser essa. Fique só com as notas em que `provider.id` é o CNPJ da empresa; se não souber o CNPJ, pergunte ao
+   dono. Uma nota com um evento de cancelamento (mesma `accessKey`) não conta.
 3. Para cada entrada, procure uma nota com `netAmountCents` igual a `amountCents`. Sugira a nota quando for a única
    com esse valor emitida até 120 dias antes ou depois da entrada.
 4. Um recebimento do exterior chega em reais por outro câmbio, então nenhuma nota tem o valor dele. Se o dono indicar
