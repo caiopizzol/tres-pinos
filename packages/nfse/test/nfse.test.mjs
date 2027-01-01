@@ -163,6 +163,10 @@ test("never guesses: a missing, repeated or malformed field fails", () => {
       /pTotTribFed is not a percentage/,
     ],
     [change('versao="1.01" xmlns', 'versao="2.00" xmlns'), /version 2.00 is not supported/],
+    [
+      change('versao="1.01" xmlns', 'versao="FULANO" xmlns'),
+      /version \(none or invalid\) is not supported/,
+    ],
     [change("http://www.sped.fazenda.gov.br/nfse", "http://example.com/nfse"), /national layout/],
     [change("<CPF>00000000191</CPF>", ""), /exactly one of CNPJ, CPF, NIF or cNaoNIF/],
     [

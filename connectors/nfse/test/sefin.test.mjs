@@ -160,6 +160,12 @@ test("a rejection carries the status and the official codes, never their text", 
   assert.ok(error instanceof SefinError);
   assert.deepEqual([error.status, error.codes], [400, ["E0014"]]);
   assert.doesNotMatch(error.message, /CNPJ/);
+
+  reply = [201, "CNPJ 00000000000191"];
+  await assert.rejects(sefin().issue(DPS), {
+    message: "Sefin request failed (HTTP 201, not JSON)",
+    codes: [],
+  });
 });
 
 test("reading the returned invoice logs nothing, even on an XML warning", async (t) => {
@@ -351,7 +357,8 @@ test("approving on the page sends only the DPS the owner read, once", async () =
   await agent.close();
 });
 
-test("a failure answers with only its status and codes", async () => {
+test("a failure answers with only its status and codes, and so does the log", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const gate = approvals();
   const agent = await connect(
     buildServer(
@@ -377,5 +384,12 @@ test("a failure answers with only its status and codes", async () => {
     arguments: { dps: DPS.replace("<tpAmb>2</tpAmb>", "<tpAmb>1</tpAmb>") },
   });
   assert.match(refused.content[0].text, /produção restrita/);
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments),
+    [
+      ["NFS-e: Sefin request failed (HTTP 400, E0014)"],
+      ["NFS-e: The DPS must be for produção restrita (tpAmb 2)"],
+    ],
+  );
   await agent.close();
 });

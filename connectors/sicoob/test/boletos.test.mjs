@@ -286,7 +286,8 @@ test("two approvals for the same boleto given at once send only one payment", as
   assert.equal(payments.size, 1);
 });
 
-test("a payment Sicoob rejects fails with its state, on the page and for the agent, once", async () => {
+test("a payment Sicoob rejects fails with its state, on the page, for the agent and in the log, once", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
   const gate = approvals();
   const agent = await connect(gate);
   outcome = "Rejeitado";
@@ -298,6 +299,10 @@ test("a payment Sicoob rejects fails with its state, on the page and for the age
   });
   await approve(gate, prepared.link);
   assert.equal(paid().length, 1);
+  assert.deepEqual(
+    log.mock.calls.map((c) => c.arguments),
+    [["Sicoob: Sicoob boleto payment failed (HTTP 200): Rejeitado"]],
+  );
 });
 
 test("the account written with a leading zero finds the payment made without it", async () => {

@@ -2,7 +2,7 @@
 // when the owner turns paying on. Sicoob authenticates the app with the owner's e-CPF certificate (mutual TLS), then
 // issues a token per scope.
 import { createHash } from "node:crypto";
-import { toCents } from "@tres-pinos/api";
+import { ConnectorError, toCents } from "@tres-pinos/api";
 
 export const TOKEN_URL =
   "https://auth.sicoob.com.br/auth/realms/cooperado/protocol/openid-connect/token";
@@ -15,7 +15,7 @@ const BOLETOS = `${API_URL}/pagamentos/v3/boletos`;
 
 // A request Sicoob answered with an error status. It never carries Sicoob's message text, which can
 // include the account number: only the HTTP status and Sicoob's numeric code or OAuth error.
-export class SicoobError extends Error {
+export class SicoobError extends ConnectorError {
   constructor(context, status, reason) {
     super(`Sicoob ${context} failed (HTTP ${status})${reason ? `: ${reason}` : ""}`);
     this.status = status;
@@ -38,7 +38,7 @@ function json(text, context) {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`Sicoob ${context} returned invalid JSON`);
+    throw new ConnectorError(`Sicoob ${context} returned invalid JSON`);
   }
 }
 
@@ -86,7 +86,7 @@ export function paced(fetch, gapMs = 600) {
 const STATES = ["Efetivado", "Agendado", "Rejeitado", "Cancelado"];
 function payment(r, context) {
   if (!Number.isSafeInteger(r.idPagamento) || !isDate(r.dataPagamento))
-    throw new Error(`Sicoob returned an invalid ${context}`);
+    throw new ConnectorError(`Sicoob returned an invalid ${context}`);
   return {
     id: r.idPagamento,
     state: STATES.includes(r.situacaoPagamento) ? r.situacaoPagamento : "unknown",
@@ -114,8 +114,9 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
     if (res.status !== 200) throw failure("token request", res);
     const body = json(res.text, "token request");
     if (typeof body.access_token !== "string" || !body.access_token)
-      throw new Error("Sicoob gave no access token");
-    if (body.scope !== scope) throw new Error("Sicoob granted a different scope than requested");
+      throw new ConnectorError("Sicoob gave no access token");
+    if (body.scope !== scope)
+      throw new ConnectorError("Sicoob granted a different scope than requested");
     return body.access_token;
   }
 
@@ -136,7 +137,7 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
     if (allowEmpty && !res.text) return null;
     const { resultado } = json(res.text, context);
     if (typeof resultado !== "object" || resultado === null)
-      throw new Error(`Unexpected Sicoob ${context} response`);
+      throw new ConnectorError(`Unexpected Sicoob ${context} response`);
     return resultado;
   }
 
@@ -180,7 +181,7 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
       }
       if (!["Cancelado", "Rejeitado"].includes(earlier.state)) return { earlier };
     }
-    throw new Error("This boleto has too many cancelled or rejected payments");
+    throw new ConnectorError("This boleto has too many cancelled or rejected payments");
   }
 
   // The boletos being paid right now. The key is chosen against what Sicoob has, so two payments for one boleto
@@ -198,12 +199,12 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
     async getStatement(year, month) {
       const r = await get(`/extrato/${month}/${year}`, "statement request");
       if (!Array.isArray(r.transacoes))
-        throw new Error("Sicoob's statement has no transactions list");
+        throw new ConnectorError("Sicoob's statement has no transactions list");
       return r.transacoes.map((t) => {
         if (
           ![t?.transactionId, t?.data, t?.tipo, t?.descricao].every((v) => typeof v === "string")
         ) {
-          throw new Error("Sicoob returned an invalid statement transaction");
+          throw new ConnectorError("Sicoob returned an invalid statement transaction");
         }
         return {
           id: t.transactionId,
@@ -220,7 +221,8 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
     async getBoleto(barcode, date) {
       const query = new URLSearchParams({ numeroConta: paymentAccount, dataPagamento: date });
       const r = await result(LOOKUP_SCOPE, `${BOLETOS}/${barcode}?${query}`, "boleto lookup");
-      if (r.codigoBarras !== barcode) throw new Error("Sicoob returned a different boleto");
+      if (r.codigoBarras !== barcode)
+        throw new ConnectorError("Sicoob returned a different boleto");
       if (r.bloquearPagamento !== false)
         throw new SicoobError("boleto lookup", 200, "payment blocked");
       if (
@@ -229,7 +231,7 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
         typeof r.identificadorConsulta !== "string" ||
         ![r.dataVencimentoBoleto, r.dataPagamento].every(isDate)
       )
-        throw new Error("Sicoob returned an invalid boleto");
+        throw new ConnectorError("Sicoob returned an invalid boleto");
       return {
         barcode,
         payee: r.nomeRazaoSocialBeneficiario,
@@ -252,7 +254,7 @@ export function sicoobClient({ clientId, account, payer }, fetch) {
     // already has a live payment comes back as { earlierPayment } and nothing is sent. A payment Sicoob doesn't
     // take, even with HTTP 200, fails with its state.
     async payBoleto(boleto) {
-      if (paying.has(boleto.barcode)) throw new Error("This boleto is already being paid");
+      if (paying.has(boleto.barcode)) throw new ConnectorError("This boleto is already being paid");
       paying.add(boleto.barcode);
       try {
         const found = await findKey(boleto.barcode);
